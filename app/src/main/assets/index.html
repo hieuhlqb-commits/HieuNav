@@ -1018,8 +1018,15 @@ async function checkOffRouteAndReroute(){
   }catch(e){status('Không thể tự tính lại tuyến: '+e.message+'. Hãy kiểm tra kết nối mạng.');}
  }else offRouteSince=0;
 }
+function openExternalNavigation(provider){
+ if(!destination){status('Hãy tìm hoặc chọn điểm đến trước.');return}
+ if(!window.HieuNavAndroid||!HieuNavAndroid.openExternalNavigation){status('Chức năng mở ứng dụng bản đồ chưa sẵn sàng.');return}
+ HieuNavAndroid.openExternalNavigation(provider,Number(destination[0]),Number(destination[1]));
+ status(provider==='waze'?'Đang mở Waze để dẫn đường…':'Đang mở Google Maps để dẫn đường…');
+}
 function renderRouteSheet(){
  let h='<div class="sheetHead">Lộ trình ô tô <button class="close" onclick="closeSheet()">Đóng</button></div>';
+ if(destination)h+='<div class="row"><button class="success" onclick="openExternalNavigation(\'waze\')">MỞ BẰNG WAZE</button><button onclick="openExternalNavigation(\'google\')">GOOGLE MAPS</button></div><div class="subtle">Mở ứng dụng dẫn đường bên ngoài. HieuNav hiện vẫn dùng OSRM cho tuyến nội bộ; chưa có dữ liệu giao thông trực tiếp của Waze.</div>';
  if(!steps.length)h+='<div class="item">Chưa có tuyến. Hãy tìm điểm đến.</div>';
  else{h+='<div class="subtle">Tổng '+(routeData.distance/1000).toFixed(1)+' km · '+fmtTime(routeData.duration)+' (ước tính theo loại đường/khung giờ; chưa có giao thông trực tiếp)</div>';
  if(viaPoints.length)h+='<div class="item"><strong>Các điểm ghé</strong>'+viaPoints.map((v,i)=>(i+1)+'. '+escapeHtml(v.label)).join('<br>')+'<br><button class="secondary" onclick="removeLastVia()">XÓA ĐIỂM GHÉ CUỐI</button></div>';
