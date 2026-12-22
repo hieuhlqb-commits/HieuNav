@@ -1,38 +1,46 @@
-# HieuNav — kế hoạch tích hợp nhà cung cấp dữ liệu
+# HieuNav — kiến trúc tích hợp Google Maps, VIETMAP S2 và Waze
 
 ## Mục tiêu
-Một ứng dụng Android dùng chung cho điện thoại và màn hình ô tô. Không điều khiển ba bộ dẫn đường song song; HieuNav có một phiên dẫn đường duy nhất và các bộ chuyển đổi dữ liệu độc lập.
+Một ứng dụng Android dùng chung cho điện thoại và màn hình ô tô, có giao diện dẫn đường riêng. Chỉ có một Navigation Core điều khiển mỗi hành trình; không chạy ba bộ định tuyến song song.
 
-## Kiến trúc dự kiến
-- Navigation Core: quản lý một hành trình, GPS, tiến độ, lệch tuyến và tái lập tuyến.
-- Map Renderer: một lớp bản đồ chính; các lớp dữ liệu bổ sung chỉ vẽ khi có quyền sử dụng.
-- Provider adapters:
-  - Google: bản đồ/địa điểm/tuyến đường và Navigation SDK theo giấy phép phù hợp.
-  - VIETMAP: tìm kiếm, địa chỉ, tuyến đường và/hoặc Navigation SDK theo gói API/SDK được cấp.
-  - GOFA: HD Map, hình học làn đường, biển báo, camera và dữ liệu giao thông chỉ khi GOFA cấp API/SDK/điều khoản đối tác tương ứng.
-- Safety: mỗi cảnh báo có nguồn, thời điểm cập nhật và mức tin cậy; không tự suy đoán giới hạn tốc độ hay luật rẽ.
-- UI: điện thoại, màn hình Android head unit và Android Auto là các giao diện khác nhau dùng chung trạng thái hành trình.
+## Phân vai nhà cung cấp
+- Google Maps Platform: ứng viên lõi bản đồ/định tuyến/dẫn đường nhúng trong ứng dụng. Đánh giá Google Navigation SDK cho Android; Google Maps Platform Places/Routes dùng theo điều khoản và gói phù hợp.
+- VIETMAP S2: nguồn dữ liệu Việt Nam bổ trợ (địa chỉ, hình học đường, giới hạn tốc độ, biển báo, camera/cảnh báo) chỉ khi API/SDK và hợp đồng cụ thể cho phép truy cập, hiển thị và lưu đệm.
+- Waze: lựa chọn dẫn đường ngoài ứng dụng qua Waze Deep Links; có thể mở điểm đến/tuyến trong ứng dụng Waze. Không giả định có API công khai để lấy toàn bộ dữ liệu sự cố, tốc độ hoặc bản đồ Waze vào giao diện HieuNav.
 
-## Tình trạng xác minh
-- VIETMAP công bố Mobile Map SDK, Navigation SDK và API tìm kiếm/tuyến đường. Có tài liệu tích hợp API VIETMAP trên nền Google Maps.
-- Google có Navigation SDK Android; SDK này thay thế Maps SDK trong cùng ứng dụng, không dùng đồng thời cả hai SDK.
-- GOFA công khai mô tả HD Map và dữ liệu làn đường/cảnh báo, nhưng tài liệu API công khai tìm được hiện là GOFA Place Search. Quyền truy cập dữ liệu HD Map/làn đường cần được GOFA xác nhận bằng văn bản. Không trích xuất dữ liệu từ APK hoặc máy chủ riêng tư của ứng dụng GOFA.
+## Phân biệt các sản phẩm Waze
+- Waze Deep Links: phương án tích hợp nhẹ, mở ứng dụng Waze để tìm kiếm/đi đến điểm đến; không cung cấp luồng dữ liệu giao thông thô cho HieuNav.
+- Waze Transport SDK: đã ngừng hỗ trợ từ 01-11-2026; không dùng cho dự án mới.
+- Navigation Connect API: đang ở giai đoạn Preview. Đây là dịch vụ backend liên kết chuyến đi với ứng dụng Google Maps hoặc Waze, có thể trả vị trí/ETA/trạng thái chuyến đi và một số thông tin tuyến/giao thông theo nền tảng, phiên bản, vùng phủ và cấu hình. Nó KHÔNG nhúng bản đồ hoặc giao diện chỉ đường Waze vào HieuNav, không thay thế Navigation SDK cho trải nghiệm dẫn đường tùy biến. Cần Google Cloud project, bật API, xác minh ứng dụng, OAuth/service account và sự đồng ý chia sẻ dữ liệu của tài xế. Tính năng và vùng phủ phải được kiểm tra trước khi cam kết.
+- Waze for Cities: chương trình chia sẻ dữ liệu chủ yếu dành cho cơ quan quản lý giao thông, chính quyền, đơn vị vận hành hạ tầng và đối tác đủ điều kiện; không mặc định một ứng dụng cá nhân được cấp feed dữ liệu.
 
-## Khóa và quyền truy cập cần có
+## Kiến trúc ứng dụng
+1. Navigation Core duy nhất: quản lý phiên đi, GPS, tiến độ, lệch tuyến và tái định tuyến.
+2. Map UI: một bản đồ chính trong HieuNav; không ghép ảnh/chụp màn hình hoặc trích xuất trái phép từ Waze.
+3. Provider adapters: Google, VIETMAP và Waze được tách lớp. Mỗi thuộc tính dữ liệu lưu kèm provider, timestamp, độ tin cậy và điều khoản sử dụng.
+4. Waze launcher: nút “Mở bằng Waze” để chuyển sang Waze khi tài xế chọn; quay lại HieuNav không đồng nghĩa HieuNav được quyền lấy dữ liệu Waze.
+5. Optional Navigation Connect backend: chỉ triển khai sau khi Google duyệt/xác minh ứng dụng và cấu hình bảo mật. Không gọi Navigation Connect trực tiếp từ WebView/browser; dùng backend.
+6. Android Auto/head unit: giao diện lái xe riêng, nút lớn và thao tác tối giản; xác minh tương thích SDK, host và chính sách Android Auto. Điện thoại và màn hình ô tô dùng chung trạng thái hành trình khi nền tảng cho phép.
+
+## Quyết định kỹ thuật hiện tại
+Vì yêu cầu là dẫn đường hoàn chỉnh ngay bên trong HieuNav, ưu tiên thử nghiệm Google Navigation SDK làm lõi nhúng; VIETMAP là lớp dữ liệu Việt Nam bổ trợ theo giấy phép. Waze là tùy chọn mở điều hướng ngoài app, không coi Waze là nguồn dữ liệu nhúng cho tới khi có quyền/API chính thức phù hợp. Nếu sau này Navigation Connect được duyệt, tích hợp backend để nhận telemetry chuyến đi; không quảng cáo nó là Waze SDK nhúng.
+
+## Khóa, tài khoản và quyền truy cập
 Không commit khóa vào Git:
-- GOOGLE_MAPS_API_KEY (đã bật đúng Maps/Routes/Navigation API và billing).
-- VIETMAP_API_KEY (đúng gói API/SDK).
-- GOFA_HD_MAP_API credentials hoặc SDK package + tài liệu tích hợp + hợp đồng/quyền sử dụng dữ liệu.
-- GOFA_PLACE_SEARCH credentials nếu muốn dùng dịch vụ tìm kiếm địa điểm GOFA.
+- GOOGLE_MAPS_API_KEY: giới hạn theo ứng dụng/API; bật billing và đúng API/SDK.
+- VIETMAP_API_KEY: đúng gói API/SDK; xác nhận rõ quyền dùng dữ liệu trên bản đồ Google và lưu đệm.
+- Navigation Connect: Google Cloud project đã bật navigationconnect.googleapis.com, xác minh ứng dụng, OAuth 2.0/service account và backend an toàn; không dùng API key thông thường thay OAuth.
+- Waze Deep Links không cần Waze Transport SDK key; thiết bị cần cài ứng dụng Waze tương thích.
 
-Các khóa cần được lưu trong GitHub Actions Secrets hoặc backend proxy; không đưa vào mã nguồn công khai.
+Lưu bí mật trong GitHub Actions Secrets hoặc backend secret manager; không đưa khóa vào mã nguồn hay chat.
 
 ## Các giai đoạn
-1. Hoàn tất xác nhận API/SDK, điều khoản hiển thị, lưu trữ, attribution và giá.
-2. Chọn đúng một Navigation Core; đánh giá Google Navigation SDK và VIETMAP Navigation SDK trên cùng các tuyến thử nghiệm ở Việt Nam.
-3. Tích hợp tìm kiếm/địa chỉ và các lớp cảnh báo từ nguồn được cấp phép.
-4. Đồng bộ phiên hành trình lên Android head unit; hoàn thiện Android Auto theo yêu cầu host/template và chính sách.
-5. Chạy kiểm thử thực địa: GPS, định tuyến, làn đường, biển báo, camera, mất mạng, sai dữ liệu và tiêu thụ pin.
+1. Xác nhận quyền và chi phí Google Maps Platform/Navigation SDK, VIETMAP API/SDK; kiểm tra điều khoản hiển thị, attribution, lưu trữ và cache.
+2. Xây lõi dẫn đường Google trong app và kiểm thử trên điện thoại.
+3. Tích hợp các trường dữ liệu VIETMAP được cấp phép; không tự suy đoán biển báo/tốc độ khi thiếu dữ liệu.
+4. Thêm Waze Deep Link “Mở bằng Waze” và quay lại HieuNav.
+5. Đánh giá điều kiện và vùng phủ Navigation Connect; chỉ triển khai sau khi Google xác minh app.
+6. Hoàn thiện Android Auto/head unit và kiểm thử thực địa: GPS, làn đường, biển báo, cảnh báo, mất mạng, sai dữ liệu, pin và nhiệt độ.
 
 ## Điều kiện phát hành
-Không quảng cáo “kết hợp đủ ba nguồn” cho đến khi quyền truy cập dữ liệu GOFA HD Map/làn đường được cấp và các luồng dữ liệu được kiểm thử thực tế. Cảnh báo giao thông là hỗ trợ tham khảo; tài xế phải tuân thủ biển báo và tổ chức giao thông thực tế.
+Không tuyên bố HieuNav đã hợp nhất dữ liệu giao thông trực tiếp của Waze nếu chưa có quyền/API tương ứng và kiểm thử. Hiển thị nguồn và thời điểm cập nhật của cảnh báo. Cảnh báo là hỗ trợ tham khảo; tài xế phải tuân thủ biển báo và tổ chức giao thông thực tế.
