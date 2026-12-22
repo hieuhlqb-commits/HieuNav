@@ -148,6 +148,29 @@ public class MainActivity extends Activity implements LocationListener {
             return ttsReady;
         }
 
+        @JavascriptInterface public void openExternalNavigation(String provider, double latitude, double longitude) {
+            if (!Double.isFinite(latitude) || !Double.isFinite(longitude)
+                    || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return;
+            final String selected = provider == null ? "" : provider.trim().toLowerCase(Locale.ROOT);
+            runOnUiThread(() -> {
+                try {
+                    android.net.Uri uri;
+                    if ("waze".equals(selected)) {
+                        uri = new android.net.Uri.Builder()
+                                .scheme("https").authority("waze.com").appendPath("ul")
+                                .appendQueryParameter("ll", latitude + "," + longitude)
+                                .appendQueryParameter("navigate", "yes").build();
+                    } else if ("google".equals(selected)) {
+                        uri = android.net.Uri.parse("google.navigation:q=" + latitude + "," + longitude + "&mode=d");
+                    } else {
+                        return;
+                    }
+                    Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                    startActivity(Intent.createChooser(intent, "Chọn ứng dụng dẫn đường"));
+                } catch (Exception ignored) { }
+            });
+        }
+
         @JavascriptInterface public void requestTrafficRoute(double originLat, double originLon,
                                                                double destLat, double destLon,
                                                                String apiKey, String requestId) {
